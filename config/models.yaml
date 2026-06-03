@@ -1,0 +1,19 @@
+# Model profiles for model-env. Only the profiles: section is read.
+defaults:
+  MODEL_PROVIDER: local
+  MODEL_TEMPERATURE: 0.2
+profiles:
+  small:
+    MODEL_NAME: tiny-chat
+    MODEL_ENDPOINT: http://127.0.0.1:8080/v1
+    MODEL_CONTEXT: 4096
+  large:
+    MODEL_NAME: wide-chat
+    MODEL_ENDPOINT: http://127.0.0.1:8000/v1
+    MODEL_CONTEXT: 32768
+  review:
+    MODEL_NAME: tiny-chat
+    MODEL_ENDPOINT: http://127.0.0.1:8080/v1
+    MODEL_CONTEXT: 8192
+    MODEL_TEMPERATURE: 0.0
+    MODEL_NOTE: "read-only pass" # trailing comment
