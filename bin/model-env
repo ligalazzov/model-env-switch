@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# model-env: switch model-related environment variables per project.
+set -eu
+
+ME_ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+# shellcheck source=../lib/model_env.sh
+. "$ME_ROOT/lib/model_env.sh"
+
+usage() {
+  cat <<'EOF'
+usage: model-env [options] <command> [args]
+
+commands:
+  list                print configured profile names
+  show <profile>      print KEY=VALUE pairs for one profile
+  export <profile>    print shell export lines, meant for eval
+  run <profile> -- CMD
+                      run CMD with the profile applied
+  current             describe the active profile and config file
+
+options:
+  -f, --file PATH     config file to read
+  -h, --help          print this message
+EOF
+}
+
+config=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -f|--file)
+      if [ "$#" -lt 2 ]; then
+        me_die "--file needs a path"
+      fi
+      config="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      me_die "unknown option: $1"
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [ "$#" -eq 0 ]; then
+  usage >&2
+  exit 2
+fi
+
+cmd="$1"
+shift
+file="$(me_config_path "$config")"
+[ -r "$file" ] || me_die "cannot read config: $file"
+
+case "$cmd" in
+  list)
+    me_profiles "$file" | while IFS= read -r name; do
+      if [ "$name" = "${MODEL_ENV_PROFILE:-}" ]; then
+        printf '* %s\n' "$name"
+      else
+        printf '  %s\n' "$name"
+      fi
+    done
+    ;;
+  show)
+    profile="${1:-}"
+    if [ -z "$profile" ]; then
+      me_die "show needs a profile name"
+    fi
+    me_require_profile "$file" "$profile"
+    me_profile_vars "$file" "$profile"
+    ;;
+  export)
+    profile="${1:-}"
+    if [ -z "$profile" ]; then
+      me_die "export needs a profile name"
+    fi
+    me_require_profile "$file" "$profile"
+    me_profile_vars "$file" "$profile" | while IFS= read -r pair; do
+      key="${pair%%=*}"
+      value="${pair#*=}"
+      printf 'export %s=%s\n' "$key" "$(me_shquote "$value")"
+    done
+    ;;
+  run)
+    profile="${1:-}"
+    if [ -z "$profile" ]; then
+      me_die "run needs a profile name"
+    fi
+    shift
+    if [ "${1:-}" = "--" ]; then
+      shift
+    fi
+    if [ "$#" -eq 0 ]; then
+      me_die "run needs a command after --"
+    fi
+    me_apply "$file" "$profile" "$@"
+    ;;
+  current)
+    printf 'profile: %s\n' "${MODEL_ENV_PROFILE:-<unset>}"
+    printf 'config:  %s\n' "$file"
+    ;;
+  *)
+    me_die "unknown command: $cmd"
+    ;;
+esac
