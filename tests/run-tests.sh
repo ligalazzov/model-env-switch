@@ -55,6 +55,12 @@ status=$?
 set -e
 assert_eq "unknown profile exits 2" "2" "$status"
 
+set +e
+"$CLI" -f "$WORK/absent.yaml" list >/dev/null 2>&1
+status=$?
+set -e
+assert_eq "missing config exits 2" "2" "$status"
+
 if [ "$failures" -ne 0 ]; then
   printf '%d test(s) failed\n' "$failures" >&2
   exit 1
